@@ -1,5 +1,6 @@
 // Whatsapp tests cover approval reactions plugin behavior.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createPluginRuntimeMock } from "openclaw/plugin-sdk/channel-test-helpers";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   maybeResolveWhatsAppApprovalReaction,
   registerWhatsAppApprovalReactionTarget,
@@ -91,7 +92,11 @@ function buildReactionMessage(params: {
 }
 
 describe("WhatsApp approval reactions", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   beforeEach(() => {
+    const runtime = createPluginRuntimeMock();
+    vi.spyOn(whatsappRuntime, "getWhatsAppRuntime").mockReturnValue(runtime);
     reactionStores.forEach((store) => store.clearForTest());
     resolverMocks.resolveWhatsAppApproval.mockReset();
     resolverMocks.resolveWhatsAppApproval.mockResolvedValue({
@@ -529,6 +534,28 @@ describe("WhatsApp approval reactions", () => {
       resolveInboundJid: async () => "+15551230000",
     });
 
+    expect(handled).toBe(true);
+    expect(resolverMocks.resolveWhatsAppApproval).not.toHaveBeenCalled();
+  });
+
+  it("does not settle group reactions from an approver omitted by the group sender override", async () => {
+    const remoteJid = "123@g.us";
+    await registerExecApprovalTarget({ remoteJid });
+    const cfg = {
+      channels: {
+        whatsapp: {
+          allowFrom: ["+111"],
+          groupPolicy: "allowlist" as const,
+          groups: { [remoteJid]: { allowFrom: [] } },
+        },
+      },
+    };
+    const handled = await maybeResolveWhatsAppApprovalReaction({
+      cfg,
+      accountId: "default",
+      msg: buildReactionMessage({ remoteJid, participant: "111@s.whatsapp.net" }),
+      resolveInboundJid: async () => "+111",
+    });
     expect(handled).toBe(true);
     expect(resolverMocks.resolveWhatsAppApproval).not.toHaveBeenCalled();
   });

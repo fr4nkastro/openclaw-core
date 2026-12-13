@@ -32,6 +32,14 @@ describe("whatsapp config schema", () => {
     ).toMatchObject({ historyLimit: 9, accounts: { work: { historyLimit: 4 } } });
   });
 
+  it("preserves root and account group sender overrides, including empty lists", () => {
+    const config = {
+      groups: { "123@g.us": { allowFrom: ["+111"] } },
+      accounts: { work: { groups: { "123@g.us": { allowFrom: [] } } } },
+    };
+    expect(WhatsAppConfigSchema.parse(config)).toMatchObject(config);
+  });
+
   it("accepts textChunkLimit", () => {
     expect(
       WhatsAppConfigSchema.parse({ allowFrom: ["+15555550123"], textChunkLimit: 4444 })

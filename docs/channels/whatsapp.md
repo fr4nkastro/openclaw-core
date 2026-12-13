@@ -297,7 +297,9 @@ Scope the opt-in to one account under `channels.whatsapp.accounts.<id>.pluginHoo
     1. **Group membership allowlist** (`channels.whatsapp.groups`): if `groups` is omitted, all groups are eligible; if present, it acts as a group allowlist (`"*"` admits all).
     2. **Group sender policy** (`channels.whatsapp.groupPolicy` + `groupAllowFrom`): `open` bypasses the sender allowlist, `allowlist` requires a `groupAllowFrom` (or `*`) match, `disabled` blocks all group inbound.
 
-    If `groupAllowFrom` is unset, sender checks fall back to `allowFrom` when it has entries. Sender allowlists are evaluated before mention/reply activation.
+    With `groupPolicy: "allowlist"`, set `groups.<groupJid>.allowFrom` on an exact, normalized group JID (for example, `123@g.us`) to replace the inherited sender list for that group. This also works under `accounts.<id>.groups`. A nonempty list replaces, rather than merges with, the inherited list. Omit the field to inherit `groupAllowFrom` (or explicit `allowFrom` when `groupAllowFrom` is missing or empty). Set `allowFrom: []` to block every sender in that group, or `allowFrom: ["*"]` to allow every sender in that group. Setting `allowFrom` on the `"*"` group entry has no effect on sender authorization.
+
+    Sender admission precedes mention/reply activation. The same effective list filters pending history and quoted replies when you enable [allowlist-filtered context](/channels/groups#context-visibility-and-allowlists). It does not change DM access or make an unregistered group eligible.
 
     If no `channels.whatsapp` block exists at all, runtime falls back to `groupPolicy: "allowlist"` (with a warning log), even if `channels.defaults.groupPolicy` is set to something else.
 

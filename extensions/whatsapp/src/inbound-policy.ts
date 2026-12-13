@@ -13,6 +13,7 @@ import { resolveWhatsAppAccount } from "./accounts.js";
 import { getSelfIdentity, getSenderIdentity } from "./identity.js";
 import { resolveWhatsAppGroupConversationId } from "./inbound/group-conversation.js";
 import type { AdmittedWebInboundMessage } from "./inbound/types.js";
+import { isWhatsAppGroupJid } from "./normalize-target.js";
 import { getWhatsAppRuntime } from "./runtime.js";
 import { isSelfChatMode } from "./targets-runtime.js";
 
@@ -42,6 +43,12 @@ export function resolveWhatsAppInboundPolicy(params: {
   const groupAllowFrom = account.groupAllowFrom?.length
     ? account.groupAllowFrom
     : configuredAllowFrom;
+  const resolveGroupAllowFrom = (conversationId: string) => {
+    const groupId = resolveWhatsAppGroupConversationId(conversationId);
+    // The registry wildcard can admit a group, but cannot override its sender list.
+    const override = isWhatsAppGroupJid(groupId) ? account.groups?.[groupId]?.allowFrom : undefined;
+    return override ?? groupAllowFrom;
+  };
   const defaultGroupPolicy = resolveDefaultGroupPolicy(params.cfg);
   const { groupPolicy, providerMissingFallbackApplied } = resolveOpenProviderRuntimeGroupPolicy({
     providerConfigPresent: params.cfg.channels?.whatsapp !== undefined,
@@ -58,7 +65,7 @@ export function resolveWhatsAppInboundPolicy(params: {
     groupPolicy,
     configuredAllowFrom,
     dmAllowFrom,
-    groupAllowFrom,
+    resolveGroupAllowFrom,
     isSelfChat: account.selfChatMode ?? isSelfChatMode(params.selfE164, configuredAllowFrom),
     providerMissingFallbackApplied,
     isSamePhone,
@@ -67,7 +74,7 @@ export function resolveWhatsAppInboundPolicy(params: {
         cfg: resolvedGroupCfg,
         channel: "whatsapp",
         groupId: resolveWhatsAppGroupConversationId(conversationId),
-        hasGroupAllowFrom: groupAllowFrom.length > 0,
+        hasGroupAllowFrom: resolveGroupAllowFrom(conversationId).length > 0,
       }),
     resolveConversationRequireMention: (conversationId: string) =>
       resolveChannelGroupRequireMention({
@@ -119,7 +126,9 @@ export async function resolveWhatsAppIngressAccess(params: {
       params.policy.isSamePhone(params.senderId)
         ? [...params.policy.dmAllowFrom, params.senderId]
         : params.policy.dmAllowFrom,
-    groupAllowFrom: params.policy.groupAllowFrom,
+    groupAllowFrom: params.isGroup
+      ? params.policy.resolveGroupAllowFrom(params.conversationId)
+      : [],
     command: params.includeCommand === true ? {} : undefined,
   });
 }

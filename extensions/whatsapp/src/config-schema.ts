@@ -17,6 +17,18 @@ const whatsAppChannelConfigUiHints = {
   "accounts.*.allowFrom.*": { presentation: "phone-number" },
   "accounts.*.defaultTo": { presentation: "phone-number" },
   "accounts.*.groupAllowFrom.*": { presentation: "phone-number" },
+  "groups.*.allowFrom": {
+    label: "WhatsApp Group Sender Allowlist",
+    help: 'Replaces the inherited sender list for this exact group JID under groupPolicy "allowlist". Omit to inherit; an empty list blocks all senders. Ignored on the "*" group entry.',
+    advanced: false,
+  },
+  "accounts.*.groups.*.allowFrom": {
+    label: "WhatsApp Account Group Sender Allowlist",
+    help: 'Replaces this account-level sender list for the exact group JID under groupPolicy "allowlist". Omit to inherit; an empty list blocks all senders. Ignored on the "*" group entry.',
+    advanced: true,
+  },
+  "groups.*.allowFrom.*": { presentation: "phone-number" },
+  "accounts.*.groups.*.allowFrom.*": { presentation: "phone-number" },
   selfChatMode: {
     label: "WhatsApp Self-Phone Mode",
     help: "Same-phone setup (bot uses your personal WhatsApp number).",

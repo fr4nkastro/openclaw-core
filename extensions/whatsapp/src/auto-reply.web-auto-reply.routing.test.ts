@@ -38,6 +38,66 @@ describe("web auto-reply routing", () => {
     runChannelInboundEventMock.mockClear();
   });
 
+  it("filters group history and quoted text with the receiving account's exact group list", async () => {
+    const groupId = "123@g.us";
+    const cfg: OpenClawConfig = {
+      channels: {
+        whatsapp: {
+          groupPolicy: "allowlist",
+          groupAllowFrom: ["+111"],
+          contextVisibility: "allowlist",
+          accounts: {
+            work: { groups: { [groupId]: { allowFrom: ["+222"], requireMention: false } } },
+          },
+        },
+      },
+    };
+    const groupHistories = new Map();
+    const handler = createWebOnMessageHandler({
+      cfg,
+      verbose: false,
+      connectionId: "test",
+      maxMediaBytes: 1024,
+      groupHistoryLimit: 3,
+      groupHistories,
+      groupMemberNames: new Map(),
+      backgroundTasks: new Set(),
+      replyResolver: vi.fn(),
+      replyLogger: {
+        warn: vi.fn(),
+        info: vi.fn(),
+        debug: vi.fn(),
+        error: vi.fn(),
+      } as unknown as Parameters<typeof createWebOnMessageHandler>[0]["replyLogger"],
+    });
+    const msg = createTestWebInboundMessage({
+      payload: { body: "trigger" },
+      platform: { chatJid: groupId, senderE164: "+222" },
+      admission: { accountId: "work", conversation: { kind: "group", id: groupId } },
+      quote: { body: "blocked quote", sender: { jid: "111@s.whatsapp.net" } },
+    });
+    groupHistories.set(`whatsapp:work:group:${groupId}`, [
+      { sender: "Allowed", senderJid: "222@s.whatsapp.net", body: "allowed history" },
+      { sender: "Blocked", senderJid: "111@s.whatsapp.net", body: "blocked history" },
+    ]);
+    await handler(msg);
+    expect(runChannelInboundEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        raw: expect.objectContaining({
+          supplemental: expect.objectContaining({ quote: undefined }),
+          message: expect.objectContaining({ body: expect.stringContaining("allowed history") }),
+        }),
+      }),
+    );
+    expect(runChannelInboundEventMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        raw: expect.objectContaining({
+          message: expect.objectContaining({ body: expect.stringContaining("blocked history") }),
+        }),
+      }),
+    );
+  });
+
   it("updates last-route for group chats with account id", async () => {
     const now = Date.now();
     const groupSessionKey = "agent:main:whatsapp:group:123@g.us";

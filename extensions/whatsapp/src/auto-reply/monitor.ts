@@ -434,17 +434,20 @@ export async function monitorWebChannel(
         accountId: account.accountId,
         selfE164: selfE164 ?? null,
       });
+      const groups = inboundPolicy.account.groups ?? {};
+      const groupIds = Object.keys(groups);
       let groupScope: string;
       if (inboundPolicy.groupPolicy === "disabled") {
         groupScope = "groups disabled by groupPolicy";
       } else if (
         inboundPolicy.groupPolicy === "allowlist" &&
-        !inboundPolicy.groupAllowFrom.length
+        !(groupIds.length ? groupIds : ["*"]).some(
+          (groupId) => inboundPolicy.resolveGroupAllowFrom(groupId).length > 0,
+        )
       ) {
         groupScope = "group inbound blocked by empty groupPolicy allowlist";
       } else {
-        const groups = inboundPolicy.account.groups ?? {};
-        if (Object.keys(groups).length === 0) {
+        if (groupIds.length === 0) {
           const suffix =
             inboundPolicy.groupPolicy === "allowlist"
               ? "sender allowlist configured"
@@ -453,7 +456,7 @@ export async function monitorWebChannel(
         } else if (Object.hasOwn(groups, "*")) {
           groupScope = "all groups; wildcard configured";
         } else {
-          const explicitGroupCount = Object.keys(groups).length;
+          const explicitGroupCount = groupIds.length;
           const groupLabel = explicitGroupCount === 1 ? "group" : "groups";
           groupScope = `${explicitGroupCount} configured ${groupLabel}`;
         }

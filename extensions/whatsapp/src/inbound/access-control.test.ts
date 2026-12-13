@@ -132,6 +132,12 @@ describe("WhatsApp admission and command authorization", () => {
     );
     await checkBoth(true, {}, group);
   });
+  it("uses the exact normalized group override for ingress and commands", async () => {
+    configure({ groupPolicy: "allowlist", groups: { [GROUP]: { allowFrom: [PHONE] } } });
+    await checkBoth(true, {}, true);
+    expect(await command({ from: `whatsapp:group:${GROUP}` }, true)).toBe(true);
+    await checkBoth(false, { senderE164: SELF }, true);
+  });
   it("falls back from empty groupAllowFrom to allowFrom", async () => {
     configure({
       dmPolicy: "allowlist",

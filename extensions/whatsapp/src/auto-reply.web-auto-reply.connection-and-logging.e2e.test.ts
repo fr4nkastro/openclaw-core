@@ -198,6 +198,7 @@ it.each([
   ["disabled", true, "groups disabled by groupPolicy", undefined],
   ["allowlist", false, "group inbound blocked by empty groupPolicy allowlist", undefined],
   ["allowlist", true, "all groups; sender allowlist configured", undefined],
+  ["allowlist", false, "1 configured group", { "123@g.us": { allowFrom: ["+111"] } }],
   ["allowlist", true, "all groups; wildcard configured", { "123@g.us": {}, "*": {} }],
   ["allowlist", true, "2 configured groups", { "123@g.us": {}, "456@g.us": {} }],
 ] as const)(
@@ -209,7 +210,7 @@ it.each([
           groupPolicy,
           allowFrom: [],
           groupAllowFrom: hasGroupAllowFrom ? ["+111"] : [],
-          groups,
+          groups: groups ? structuredClone(groups) : undefined,
         },
       },
     });

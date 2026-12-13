@@ -23,7 +23,9 @@ import type { ReplyPayload } from "openclaw/plugin-sdk/reply-runtime";
 import { normalizeUniqueTrimmedStringList } from "openclaw/plugin-sdk/string-coerce-runtime";
 import { resolveWhatsAppAccount } from "./accounts.js";
 import { getWhatsAppApprovalApprovers, whatsappApprovalAuth } from "./approval-auth.js";
+import { resolveWhatsAppInboundPolicy, resolveWhatsAppIngressAccess } from "./inbound-policy.js";
 import { listWhatsAppDeliveredMessageIdentities } from "./inbound/send-result.js";
+import { isWhatsAppGroupJid } from "./normalize-target.js";
 import { buildWhatsAppReactionTargetKey } from "./reaction-target.js";
 import { getOptionalWhatsAppRuntime } from "./runtime.js";
 
@@ -344,6 +346,26 @@ export async function maybeResolveWhatsAppApprovalReaction(params: {
       `whatsapp: approval reaction ignored for ${target.approvalId}; missing actor identity`,
     );
     return true;
+  }
+
+  if (isWhatsAppGroupJid(target.remoteJid)) {
+    const policy = resolveWhatsAppInboundPolicy({ cfg: params.cfg, accountId });
+    const access = await resolveWhatsAppIngressAccess({
+      cfg: params.cfg,
+      policy,
+      isGroup: true,
+      conversationId: target.remoteJid,
+      senderId: actorId,
+    });
+    if (
+      !access.senderAccess.allowed ||
+      !policy.resolveConversationGroupPolicy(target.remoteJid).allowed
+    ) {
+      logVerboseMessage?.(
+        `whatsapp: approval reaction denied id=${target.approvalId} sender=${actorId}`,
+      );
+      return true;
+    }
   }
 
   await settleApprovalReaction({

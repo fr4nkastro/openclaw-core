@@ -149,6 +149,58 @@ describe("web monitor inbox", () => {
     await listener.close();
   });
 
+  it("uses the effective account group sender list without widening other groups or DMs", async () => {
+    const { onMessage, listener, sock } = await startWebInboxMonitor({
+      config: {
+        channels: {
+          whatsapp: {
+            dmPolicy: "allowlist",
+            allowFrom: ["+111"],
+            groupPolicy: "allowlist",
+            groupAllowFrom: ["+222"],
+            groups: { "11111@g.us": { allowFrom: ["+444"] } },
+            accounts: {
+              default: {
+                groups: {
+                  "11111@g.us": { allowFrom: ["+333"] },
+                  "22222@g.us": { allowFrom: [] },
+                  "33333@g.us": {},
+                  "*": { allowFrom: ["+555"] },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    for (const [id, remoteJid, participant] of [
+      ["override", "11111@g.us", "333"],
+      ["no-merge", "11111@g.us", "222"],
+      ["no-root-override", "11111@g.us", "444"],
+      ["empty", "22222@g.us", "222"],
+      ["inherits", "33333@g.us", "222"],
+      ["wildcard-inherits", "44444@g.us", "222"],
+      ["no-wildcard-override", "44444@g.us", "555"],
+      ["dm", "111@s.whatsapp.net", undefined],
+    ] as const) {
+      emitMessage(sock, {
+        id,
+        remoteJid,
+        participant: participant ? `${participant}@s.whatsapp.net` : undefined,
+        conversation: id,
+      });
+    }
+    await waitForInboundWorkDrained();
+    await listener.close();
+
+    expect(onMessage.mock.calls.map(([message]) => message.payload.body).toSorted()).toEqual([
+      "dm",
+      "inherits",
+      "override",
+      "wildcard-inherits",
+    ]);
+  });
+
   it.each([
     {
       name: "open groups ignore DM allowFrom",
